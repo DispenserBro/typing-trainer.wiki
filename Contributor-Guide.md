@@ -4,22 +4,18 @@
 
 ## Текущая структура каталогов
 
-Сейчас проект физически разделён на два репозитория:
+В рамках исходного кода проекта вам чаще всего понадобятся:
 
-- `TypingTrainer/typing-trainer` — исходный код приложения
-- `TypingTrainer/wiki` — GitHub Wiki
-
-Это важно для contributor workflow:
-
-- код, сборка, CI, типы, стили и данные меняются в `typing-trainer`
-- пользовательская и техническая документация для GitHub Wiki живёт в `wiki`
+- `src/` — приложение и его логика
+- `data/` — базовые данные и встроенные ресурсы
+- `.github/workflows/` — CI и release workflow
+- `docs/`, `README.md`, `ROADMAP.md` и страницы Wiki — документация разного уровня
 
 ## С чего начать локальную разработку
 
 Базовый маршрут:
 
 ```bash
-cd typing-trainer
 npm install
 npm run build
 npm start
