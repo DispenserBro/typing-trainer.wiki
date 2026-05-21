@@ -1,56 +1,40 @@
 # Сборка, диагностика и релизный цикл
 
-Эта страница описывает рабочий цикл сборки `Typing Trainer`, доступные debug-инструменты и текущую release-механику.
+Эта страница коротко описывает сборку, debug-команды и релизный путь `Typing Trainer`.
 
-## Основные npm-команды
-
-По текущему `package.json` доступны:
-
-### Сборка
+## Основные команды
 
 ```bash
 npm run build
 ```
 
-Делает:
-
-- `build:main`
-- `build:renderer`
-
-### Полная пересборка
+Собирает `build:main` и `build:renderer`.
 
 ```bash
 npm run rebuild
 ```
 
-### Локальный запуск
+Делает полную пересборку.
 
 ```bash
 npm start
 ```
 
-или
+Запускает приложение локально.
 
 ```bash
 npm run dev
 ```
 
-## Как устроена сборка
+Альтернативный локальный запуск.
 
-### main build
+## Как собирается проект
 
 ```bash
 npm run build:main
 ```
 
-Собирает:
-
-- `src/main`
-- `src/shared`
-
-через `tsconfig.json`.
-
-### renderer build
+Собирает `src/main` и `src/shared` через `tsconfig.json`.
 
 ```bash
 npm run build:renderer
@@ -58,35 +42,43 @@ npm run build:renderer
 
 Собирает React UI через `webpack.config.js`.
 
-## Debug-инструменты
+## Debug-команды
 
-Проект уже содержит отдельный debug-модуль в `src/debug`.
-
-### Практическая диагностика
+Проект хранит CLI-диагностику в `src/debug`.
 
 ```bash
 npm run diagnostics:practice
 ```
 
-### Диагностика баланса игры
+Проверяет сценарии практики.
 
 ```bash
 npm run diagnostics:game-balance
 ```
 
-Обе команды используют `tsconfig.debug.json` и запускают CLI entrypoints из `dist-debug`.
+Проверяет баланс игры.
 
-## Папки артефактов
+```bash
+npm run diagnostics:perf-budget
+```
 
-Текущие рабочие папки проекта:
+Проверяет измеримые performance budgets для горячих history/result-сценариев. Gate падает, если `statsHistoryScope`, `recordsComparison` или `resultHistoryEmpty` выходят за зафиксированные лимиты времени.
+
+```bash
+npm run diagnostics:release-hardening
+```
+
+Запускает полный локальный релизный gate: production build, debug diagnostics, content-pipeline, game-balance, history, i18n, extensions, perf-budget, Electron platform smoke, release-coverage, packaging dry-run и gate отдельного SDK (`npm ci`, `npm run smoke`, `npm pack --dry-run`).
+
+Эти команды используют `tsconfig.debug.json` и запускают entrypoints из `dist-debug`, если им нужен debug build.
+
+## Артефакты
 
 - `dist/` — обычная сборка приложения
 - `dist-debug/` — debug CLI tooling
-- `dist-build/` — упаковочные артефакты electron-builder
+- `dist-build/` — артефакты electron-builder
 
 ## Пакетирование
-
-Для упаковки сейчас используются:
 
 ```bash
 npm run build:win
@@ -96,50 +88,58 @@ npm run build:win
 npm run build:linux
 ```
 
-По `package.json` настроены цели:
+Цели из `package.json`:
 
 - Windows: `nsis`
 - Linux: `AppImage`, `deb`, `rpm`
+- macOS: `dmg`, `zip` только как unsigned smoke-only contract до signing/notarization
 
 ## CI и релизы
 
-Workflow находится в:
+Сценарий CI лежит в `.github/workflows/build.yml`.
 
-- `.github/workflows/build.yml`
-
-Что делает workflow:
+Он:
 
 - запускается на теги `v*`
-- также может запускаться вручную
+- может запускаться вручную
+- выполняет platform-smoke на Windows, Linux и macOS без физических устройств
+- проверяет writable data path запуском Electron через `diagnostics:platform-smoke`
+- запускает `diagnostics:release-hardening` и SDK gate через checkout отдельного SDK-репозитория
 - собирает Windows и Linux артефакты
+- требует Windows signing secrets `WINDOWS_CSC_LINK` и `WINDOWS_CSC_KEY_PASSWORD` на tag-release
+- проверяет Authenticode-подпись Windows `.exe`
 - загружает артефакты в GitHub Actions
 - при запуске по тегу публикует GitHub Release
+- падает, если отсутствует любой обязательный release asset
 
-## Практический релизный цикл
+Для SDK gate в настройках репозитория нужна variable `SDK_REPOSITORY`, указывающая на публичный SDK-репозиторий. macOS артефакты сейчас явно исключены из публичного tag-release до готовности signing/notarization/hardened runtime.
 
-Текущий репозиторий уже использует релизные и пре-релизные заметки в папке `pre-releases/`.
+## Релизный цикл
 
-Для contributor workflow это означает:
+Релизные и пре-релизные заметки хранятся в `pre-releases/`.
 
-- до тега полезно собирать заметки по изменениям
-- после проверки артефактов выпускать тег `vX.Y.Z`
-- CI подхватывает тег и публикует релизные бинарники
+Обычный порядок:
 
-## Что проверять перед упаковкой
+1. Собрать заметки по изменениям.
+2. Проверить локально `npm run diagnostics:release-hardening`.
+3. Убедиться, что в GitHub настроены `SDK_REPOSITORY`, `WINDOWS_CSC_LINK` и `WINDOWS_CSC_KEY_PASSWORD`.
+4. Выпустить тег `vX.Y.Z`.
+5. Дождаться CI, platform-smoke, подписанных Windows-артефактов и публикации релизных бинарников.
 
-Минимальный чек-лист:
+## Что проверить перед упаковкой
 
 1. `npm run build`
 2. `npm run diagnostics:practice`
-3. при изменениях игры — `npm run diagnostics:game-balance`
-4. быстрый ручной smoke-проход по основным режимам
-5. проверка страницы `Аддоны`, если менялся `main/preload` или `core/addons`
+3. `npm run diagnostics:content-pipeline`, если менялась генерация текста
+4. `npm run diagnostics:perf-budget`, если менялись history/result hotpaths
+5. `npm run diagnostics:game-balance`, если менялась игра
+6. `npm run diagnostics:release-hardening` перед релизным тегом
+7. быстрый ручной проход по основным режимам
+8. страницу `Аддоны`, если менялись `main/preload` или `core/addons`
 
-## Важная особенность packaging
+## Важная деталь packaging
 
-У проекта есть зависимость main process от модулей в `dist/core`, потому что `src/main/main.ts` импортирует `../core/addons`.
-
-Поэтому при изменениях packaging-конфига нужно следить, чтобы в packaged app попадали:
+`src/main/main.ts` импортирует `../core/addons`, поэтому packaged app должен включать:
 
 - `dist/main/**`
 - `dist/renderer/**`
@@ -147,22 +147,22 @@ Workflow находится в:
 - `dist/core/**`
 - `data/**`
 
-Если `dist/core/**` выпадет из упаковки, собранный `.exe` может запуститься с ошибкой вида “Cannot find module '../core/addons'”.
+Если `dist/core/**` не попадёт в упаковку, собранный `.exe` может упасть с ошибкой `Cannot find module '../core/addons'`.
 
-## Документация и релизные заметки
+## Документация и заметки
 
-Если change затрагивает пользовательский сценарий, систему расширений, сборку или contributor workflow, полезно одновременно обновлять и документацию:
+Если изменение влияет на пользовательский сценарий, расширения, сборку или работу контрибьюторов, проверьте, нужно ли обновить:
 
 - `README.md`
 - Wiki-страницы
-- `ROADMAP.md`, если change влияет на план работ
-- release notes и pre-release notes, если change входит в релизный пакет
+- `ROADMAP.md`
+- release notes или pre-release notes
 
 ## Плейсхолдеры под будущие изображения
 
-> TODO image: вставить схему build pipeline: TypeScript + Webpack + Electron Builder
+> TODO image: вставить схему сборки: TypeScript + Webpack + Electron Builder
 
-> TODO image: вставить схему CI workflow по тегу
+> TODO image: вставить схему CI по тегу
 
 ## Что читать дальше
 

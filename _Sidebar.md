@@ -5,10 +5,18 @@
 ### Пользователям
 
 - [Для пользователей](User-Guide)
+- [Первый запуск и ежедневная тренировка](User-First-Run-and-Daily-Flow)
+- [Домашний экран](User-Home-Dashboard)
 - [Режимы и прогресс](User-Modes-and-Progress)
+- [Как тренироваться в практике](User-Practice-Workflow)
+- [Как проходить уроки](User-Lessons-Workflow)
+- [Статистика и результаты](User-Stats-and-Results)
 - [Игра, предметы и награды](User-Game-and-Items)
+- [Свои тексты и наборы](User-Custom-Content-Packs)
 - [Настройки, данные и перенос профиля](User-Settings-and-Data)
-- [Пользовательский FAQ](User-FAQ)
+- [Темы и комфорт интерфейса](User-Themes-and-Comfort)
+- [Каталог расширений](User-Extensions-Catalog)
+- [Частые вопросы](User-FAQ)
 - [Устранение неполадок](Troubleshooting)
 
 ### Аддоны и моды
@@ -20,7 +28,7 @@
 - [Разрешения и события модов](Mod-Permissions-and-Events)
 - [Совместимость, установка и публикация расширений](Addon-and-Mod-Compatibility)
 
-### Контрибьюторам
+### Разработчикам
 
 - [Для контрибьюторов приложения](Contributor-Guide)
 - [Архитектура приложения](Architecture)

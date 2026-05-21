@@ -1,21 +1,19 @@
 # Архитектура приложения
 
-Эта страница описывает, как проект устроен по слоям и как данные проходят через приложение.
+Короткая карта проекта: где что лежит и как данные проходят от Electron до React UI.
 
-## Архитектурная карта верхнего уровня
+## Основные части
 
-Проект можно читать как шесть основных слоёв:
+1. `data/` — базовые данные приложения.
+2. `src/main` — Electron main process.
+3. `src/main/preload.ts` — мост между main process и renderer.
+4. `src/shared` — общие типы.
+5. `src/core` — логика без React.
+6. `src/renderer` — React UI.
 
-1. `data` — статические ресурсы
-2. `src/main` — Electron main process
-3. `src/main/preload.ts` — безопасный мост между renderer и main
-4. `src/shared` — общие типы
-5. `src/core` — чистая доменная логика
-6. `src/renderer` — React UI
+## `data/`
 
-## 1. data
-
-В `data/` лежат ресурсы, которые приложение читает как исходные каталоги:
+В `data/` лежат данные, которые приложение читает при запуске:
 
 - раскладки
 - словари
@@ -24,9 +22,9 @@
 - иконки
 - примеры аддонов и модов
 
-Это не просто “assets” в визуальном смысле, а большая часть базовой конфигурации продукта.
+Это часть базовой конфигурации продукта, а не только картинки и файлы интерфейса.
 
-## 2. main process
+## `src/main`
 
 `src/main/main.ts` отвечает за:
 
@@ -37,33 +35,33 @@
 - сохранение пользовательских тем
 - установку, удаление и переключение аддонов и модов
 
-Main process — это файловый и IPC-слой, а не место для продуктовой UI-логики.
+Здесь должна жить работа с файлами и IPC. Логику экранов лучше держать вне `main`.
 
-## 3. preload
+## `src/main/preload.ts`
 
-`src/main/preload.ts` публикует `window.api` через `contextBridge`.
+`preload.ts` публикует `window.api` через `contextBridge`.
 
-Это единственная официальная точка общения React-части с Electron main process. Любой новый файловый или системный capability лучше добавлять именно сюда, а не пытаться обойти preload.
+Это основной путь общения React UI с main process. Если нужен новый доступ к файлам или системе, добавляйте его через IPC, `preload.ts` и общий тип.
 
-## 4. shared types
+## `src/shared`
 
-`src/shared/types/*` — фундамент всей модели данных.
-
-Здесь живут типы для:
+`src/shared/types/*` хранит типы для:
 
 - настроек
 - практики
 - прогресса
 - мотивации
 - игры
-- IPC-контрактов
+- IPC
 - аддонов и модов
 
-## 5. core
+Эти типы помогают `main`, `renderer` и `core` говорить на одном языке.
 
-`src/core` — доменная логика приложения. Это один из самых важных слоёв проекта.
+## `src/core`
 
-Крупные подсистемы:
+`src/core` хранит основную логику приложения без React-компонентов.
+
+Главные папки:
 
 - `core/practice`
 - `core/game`
@@ -74,147 +72,76 @@ Main process — это файловый и IPC-слой, а не место д�
 - `core/lessons`
 - `core/achievements`
 
-Когда логика находится в `core`, а не в компоненте:
+Такую логику проще тестировать, переиспользовать и проверять через debug-команды.
 
-- её проще переиспользовать
-- легче тестировать
-- проще запускать в debug/diagnostics
-- меньше шанс, что JSX превратится в “мини-движок”
+## `src/renderer`
 
-## 6. renderer
+`src/renderer` — пользовательский интерфейс на React.
 
-`src/renderer` — это пользовательский интерфейс на React.
+Основные папки:
 
-Основные подслои:
+- `pages` — крупные экраны
+- `components` — повторно используемые блоки
+- `contexts` — состояние и действия для UI
+- `hooks` — React-хуки
+- `styles` — SCSS
 
-- `pages` — крупные экранные контейнеры
-- `components` — повторно используемые визуальные блоки
-- `contexts` — состояние приложения и доменные API для UI
-- `hooks` — локальные реактовые механизмы
-- `styles` — SCSS-слой интерфейса
+## Запуск приложения
 
-## Поток запуска приложения
+Упрощённый порядок:
 
-В упрощённом виде startup выглядит так:
-
-1. Electron стартует `main`
-2. `main` создаёт окно и подключает `preload`
-3. React-приложение монтируется в renderer
-4. `AppProvider` загружает layouts, words, progress, themes, addons, mods
-5. аддоны вливаются в базовые каталоги
-6. моды исполняются и дают runtime overrides
-7. UI строится уже поверх объединённого состояния
+1. Electron запускает `main`.
+2. `main` создаёт окно и подключает `preload`.
+3. React-приложение запускается в renderer.
+4. `AppProvider` загружает layouts, words, progress, themes, addons, mods.
+5. Аддоны добавляются к базовым каталогам.
+6. Моды добавляют изменения во время работы приложения.
+7. UI строится по итоговому состоянию.
 
 > TODO image: вставить диаграмму startup flow: main -> preload -> AppProvider -> pages
 
-## Как устроен state layer
+## Состояние в renderer
 
-### AppContext
+`AppContext` хранит основные данные приложения: layouts, words, progress, game state, practice insights, achievements, active mode и действия.
 
-Широкий доменный контекст, который держит:
+`AppSettingsContext` отвечает за settings, practice settings, layout/language selection, темы, пресеты, импорт/экспорт конфигурации и mode profiles.
 
-- layouts
-- words/ngram model
-- progress
-- game state
-- practice insights
-- achievement catalog
-- active mode
-- доменные action-функции
+`AppExtensionsContext` отвечает за installed addons, installed mods и операции install/remove/toggle.
 
-### AppSettingsContext
+`AppUiContext` хранит быстро меняющееся UI-состояние: active char и preview-state клавиатуры. Это снижает лишние ререндеры во время печати.
 
-Узкий контекст для:
+## Запись `progress`
 
-- settings
-- practice settings
-- layout/language selection
-- тем
-- пресетов
-- импорта/экспорта конфигурации
-- mode profiles
-
-### AppExtensionsContext
-
-Изолирует:
-
-- installed addons
-- installed mods
-- install/remove/toggle операции
-
-### AppUiContext
-
-Содержит hot runtime UI-state:
-
-- active char
-- preview-state клавиатуры
-
-Это сделано специально, чтобы быстрые обновления во время печати не тянули за собой лишние ререндеры тяжёлых экранов.
-
-## Progress и write-path
-
-Один из важных архитектурных принципов текущего проекта: `progress` нельзя обновлять хаотично из десятка мест.
-
-Поэтому используется общий commit-path через:
+`progress` лучше обновлять через общий путь:
 
 - `renderer/contexts/progressUpdate.ts`
 - `appActionsPractice.ts`
 - `appActionsStats.ts`
 - `appActionsGame.ts`
 
-Это помогает:
+Так проще держать `progressRef` синхронным, не делать лишние сохранения и централизовать вызов `window.api.saveProgress`.
 
-- делать no-op guard
-- синхронизировать `progressRef`
-- централизовать persist-path в `window.api.saveProgress`
+## Аддоны и моды
 
-## Как работают аддоны и моды в архитектуре
+Аддоны валидируются в main process, затем добавляются к каталогам через `addonMerger`. Они расширяют слова, уроки, темы, предметы, достижения и practice packs.
 
-### Аддоны
+Моды читаются через main/preload, но выполняются в renderer через `modRunner`: мод вызывает методы `ModAPI`, затем приложение применяет итоговый `ModAPIState`.
 
-Аддоны валидируются в main process и затем в рантайме вливаются в каталоги через `addonMerger`.
+## Debug
 
-Они расширяют:
+`src/debug` содержит CLI-проверки для практики, баланса игры и других внутренних сценариев. Этот слой помогает проверять логику без UI.
 
-- слова
-- уроки
-- темы
-- предметы
-- достижения
-- practice packs
+## Как читать код
 
-### Моды
+Для изменения обычно удобнее идти по пользовательскому сценарию:
 
-Моды также читаются через main/preload, но исполняются в renderer через `modRunner`.
-
-Их работа двухфазная:
-
-1. мод вызывает методы `ModAPI`
-2. приложение собирает итоговый `ModAPIState` и применяет accumulated effects
-
-## Debug-слой
-
-`src/debug` — отдельное пространство для CLI-диагностики.
-
-Сейчас там есть инструменты для:
-
-- практики
-- игровых балансных сценариев
-- дополнительных внутренних проверок
-
-Этот слой полезен тем, что позволяет проверять доменную логику без UI.
-
-## Почему проект лучше читать по вертикальным срезам
-
-Если вы вносите изменение, почти всегда удобнее идти не “по папкам сверху вниз”, а по пользовательскому потоку:
-
-- `page`
-- `context action / selector`
-- `core logic`
-- `shared type`
-- `main/preload`, если нужен IPC
+1. `page`
+2. `context action / selector`
+3. `core logic`
+4. `shared type`
+5. `main/preload`, если нужен IPC
 
 ## Что читать дальше
 
 - Входная страница для разработчиков: [Для контрибьюторов приложения](Contributor-Guide)
-- Практический workflow разработки и релизов: [Сборка, диагностика и релизный цикл](Build-Diagnostics-and-Release)
+- Практический порядок разработки и релизов: [Сборка, диагностика и релизный цикл](Build-Diagnostics-and-Release)

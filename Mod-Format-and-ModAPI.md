@@ -1,16 +1,8 @@
 # Формат модов и Mod API
 
-Эта страница описывает, как устроены моды в `Typing Trainer`: формат манифеста, структура папки, permissions, жизненный цикл загрузки и доступный `ModAPI`.
+Мод — это расширение с JavaScript-кодом. Он может менять правила, добавлять панели, реагировать на события и регистрировать новые режимы.
 
-## Что такое мод
-
-Мод — это расширение со скриптовой логикой. В отличие от аддона, мод может выполнять JavaScript-код и менять поведение приложения.
-
-По текущим типам:
-
-- манифест должен иметь `type: "mod"`
-- внутри обязательно должна быть `entry`-точка
-- мод работает только с теми возможностями, которые явно перечислены в `permissions`
+Если вам нужно только добавить слова, уроки или тему, лучше сделать аддон. Мод нужен тогда, когда без кода не обойтись.
 
 ## Структура папки мода
 
@@ -22,11 +14,11 @@ my-mod/
 └── index.js
 ```
 
-Пользователь устанавливает мод, выбирая именно `manifest.json`.
+Пользователь устанавливает мод, выбирая `manifest.json`.
 
-## Формат manifest.json
+Текущий установщик копирует `.js`-файлы из папки мода, поэтому `entry` и связанные файлы должны быть JavaScript-файлами.
 
-Минимальный пример:
+## Минимальный `manifest.json`
 
 ```json
 {
@@ -40,65 +32,79 @@ my-mod/
 }
 ```
 
-### Обязательные поля
+## Обязательные поля
 
-По валидатору `src/core/addons/modLoader.ts` обязательны:
+В `src/core/addons/modLoader.ts` обязательны:
 
-- `manifestVersion`
-- `id`
-- `name`
-- `version`
-- `type`
-- `entry`
-- `permissions`
+- `manifestVersion`;
+- `id`;
+- `name`;
+- `version`;
+- `type`;
+- `entry`;
+- `permissions`.
 
-### Необязательные поля
+`type` должен быть:
 
-- `description`
-- `author`
-- `minAppVersion`
-- `dependencies`
+```json
+"type": "mod"
+```
 
-## Разрешения модов
+## Дополнительные поля
 
-Список permissions по текущему проекту:
+Полезные необязательные поля:
 
-- `sections`
-- `settings`
-- `items`
-- `achievements`
-- `rules`
-- `ui`
-- `events`
-- `words`
-- `lessons`
-- `modes`
+- `description`;
+- `author`;
+- `minAppVersion`;
+- `dependencies`.
 
-### Что означает каждое permission
+## `permissions`
 
-- `sections` — скрывать и возвращать разделы сайдбара
-- `settings` — временно переопределять пользовательские настройки
-- `items` — добавлять, удалять и заменять игровые предметы
-- `achievements` — добавлять, удалять и заменять достижения
-- `rules` — менять декларативные правила приложения
-- `ui` — регистрировать панели и внедрять CSS
-- `events` — подписываться на события приложения
-- `words` — менять активный словарный пул
-- `lessons` — добавлять и менять уроки
-- `modes` — регистрировать новые режимы/страницы
+`permissions` показывают, что мод собирается менять.
 
-## Как исполняется мод
+Доступные значения:
 
-По текущему `modRunner.ts` процесс такой:
+- `sections`;
+- `settings`;
+- `items`;
+- `achievements`;
+- `rules`;
+- `ui`;
+- `events`;
+- `words`;
+- `lessons`;
+- `i18n`;
+- `modes`.
 
-1. приложение получает список установленных модов
-2. отбирает только включённые моды
-3. через IPC читает entry-script
-4. создаёт `ModAPI`
-5. выполняет код через `new Function(...)`
-6. если `module.exports` — функция, она вызывается с `api`
+Если указать неизвестное значение, манифест считается неправильным.
 
-Типичный entry-файл:
+## Что означает каждое разрешение
+
+- `sections` — скрывать и возвращать разделы бокового меню;
+- `settings` — временно менять настройки;
+- `items` — добавлять, удалять и заменять игровые предметы;
+- `achievements` — добавлять, удалять и заменять достижения;
+- `rules` — менять правила приложения;
+- `ui` — добавлять панели и CSS;
+- `events` — подписываться на события;
+- `words` — менять активный набор слов;
+- `lessons` — добавлять и менять уроки;
+- `i18n` — добавлять переводы интерфейса;
+- `modes` — добавлять новые режимы или страницы.
+
+## Как запускается мод
+
+Упрощённо процесс такой:
+
+1. Приложение берёт список установленных модов.
+2. Оставляет только включённые.
+3. Читает файл, указанный в `entry`.
+4. Создаёт объект `api`.
+5. Запускает код мода.
+6. Если `module.exports` — функция, она вызывается с `api`.
+
+Типичный `index.js`:
 
 ```js
 module.exports = function (api) {
@@ -109,118 +115,140 @@ module.exports = function (api) {
 
 ## События
 
-Проект объявляет следующие события для `api.events`:
+Через `api.events` мод может реагировать на события приложения:
 
-- `sessionStart`
-- `sessionFinish`
-- `keyPress`
-- `modeSwitch`
-- `settingChange`
-- `lessonComplete`
-- `gameStateChange`
+- `sessionStart`;
+- `sessionFinish`;
+- `keyPress`;
+- `modeSwitch`;
+- `settingChange`;
+- `lessonComplete`;
+- `gameStateChange`.
 
-## Подробно про ModAPI
+Подписываться можно только на известные события.
+
+## `ModAPI`
+
+Ниже перечислены основные методы, доступные моду. Чтобы использовать группу методов, добавьте соответствующее значение в `permissions`.
+
+Для авторов публичных модов доступен `@typing-trainer/sdk`: он экспортирует полный TypeScript-контракт `ModAPI`, manifest builders и validators. Runtime-файл мода не должен импортировать SDK; SDK используется на этапе сборки пакета.
 
 ### `api.sections`
 
-- `disable(sectionId)`
-- `enable(sectionId)`
-- `getDisabled()`
+- `disable(sectionId)`;
+- `enable(sectionId)`;
+- `getDisabled()`.
 
 ### `api.settings`
 
-- `override(key, value)`
-- `removeOverride(key)`
-- `get(key)`
+- `override(key, value)`;
+- `removeOverride(key)`;
+- `get(key)`.
 
 ### `api.items`
 
-- `add(item)`
-- `remove(itemId)`
-- `replace(itemId, item)`
-- `getAll()`
+- `add(item)`;
+- `remove(itemId)`;
+- `replace(itemId, item)`;
+- `getAll()`.
 
 ### `api.achievements`
 
-- `add(achievement)`
-- `remove(achievementId)`
-- `replace(achievementId, achievement)`
-- `getAll()`
+- `add(achievement)`;
+- `remove(achievementId)`;
+- `replace(achievementId, achievement)`;
+- `getAll()`.
 
 ### `api.rules`
 
-- `set(ruleId, value)`
-- `remove(ruleId)`
-- `get(ruleId)`
+- `set(ruleId, value)`;
+- `remove(ruleId)`;
+- `get(ruleId)`.
+
+Сейчас поддерживаются такие `ruleId`:
+
+- `game.baseHp`;
+- `game.baseLives`.
+
+Неизвестное правило или значение неподходящего типа не применяется.
 
 ### `api.events`
 
-- `on(event, handler)`
-- `off(event, handler)`
+- `on(event, handler)`;
+- `off(event, handler)`.
+
+`handler` должен быть функцией.
+
+### `api.i18n` и locale-файлы
+
+Разрешение `i18n` нужно не только для `api.i18n.registerLocale(...)`, но и для declarative locale resources в папках `locales/` или `i18n/`. Если мод кладёт туда `.json` или `.po` файлы без permission `i18n`, приложение не применит эти переводы.
 
 ### `api.words`
 
-- `add(words)`
-- `remove(words)`
-- `getAll()`
+- `add(words)`;
+- `remove(words)`;
+- `getAll()`.
+
+`add(...)` и `remove(...)` принимают массив строк. Пробелы по краям убираются, пустые строки и дубли внутри одного вызова отбрасываются.
 
 ### `api.lessons`
 
-- `add(layoutId, lessons)`
-- `remove(layoutId, lessonIds)`
-- `replace(layoutId, lessonId, lesson)`
-- `getAll(layoutId)`
+- `add(layoutId, lessons)`;
+- `remove(layoutId, lessonIds)`;
+- `replace(layoutId, lessonId, lesson)`;
+- `getAll(layoutId)`.
+
+Для урока нужны непустые `id` и `name`, а `keys` должен быть массивом строк.
 
 ### `api.ui`
 
-- `registerPanel(panel)`
-- `removePanel(panelId)`
-- `injectCSS(css)`
+- `registerPanel(panel)`;
+- `removePanel(panelId)`;
+- `injectCSS(css)`.
 
-Поддерживаемые места вставки панели по текущему проекту:
+Поддерживаемые места вставки панели:
 
-- `sidebar-top`
-- `sidebar-bottom`
-- `page-top`
-- `page-bottom`
-- `overlay`
+- `page-top`;
+- `page-bottom`;
+- `overlay`.
+
+Панели нужны непустые `id`, `location` и строковое поле `html`.
 
 ### `api.modes`
 
-- `register(mode)`
-- `unregister(modeId)`
+- `register(mode)`;
+- `unregister(modeId)`.
+
+Режиму нужны непустые `id` и `label`, строковые `icon` и `html`. Поле `group` может быть только `top` или `bottom`.
 
 ### `api.log`
 
-- `info(message)`
-- `warn(message)`
-- `error(message)`
+- `info(message)`;
+- `warn(message)`;
+- `error(message)`.
 
-## Как моды влияют на приложение
+## Как изменения мода применяются
 
-`ModAPI` не меняет всё мгновенно напрямую. Вместо этого моды накапливают изменения в общем `ModAPIState`, после чего приложение применяет накопленные эффекты.
+Мод вызывает методы `api`, а приложение собирает результат и применяет его к интерфейсу и данным.
 
-Это означает, что:
+Если несколько модов меняют одну и ту же область, итог зависит от того, какие моды включены вместе. Поэтому лучше делать моды небольшими и понятными: один мод — одна идея.
 
-- несколько модов могут менять один и тот же домен
-- итоговое состояние зависит от совокупного применения модов
-- мод лучше проектировать как небольшой, предсказуемый слой поверх основной логики
+## Безопасность простыми словами
 
-## Безопасность и ограничения
+Мод запускает JavaScript. Ставьте моды из источников, которым доверяете.
 
-- Мод — это исполняемый JavaScript.
-- Пользователь должен доверять источнику мода.
-- Наличие permission в манифесте не делает мод безопасным автоматически, но помогает честно показать зону влияния.
-- Если permission не выдан, соответствующее действие будет заблокировано guard-логикой.
+`permissions` не делают мод “безопасным автоматически”, но помогают увидеть, что он собирается менять.
 
-## Reference-файлы в проекте
+Если мод не указал нужное разрешение, соответствующий вызов `api` будет заблокирован.
 
-Полезные примеры и точки входа:
+## Примеры в проекте
 
-- `data/mods/hardcore-mode/manifest.json`
-- `data/mods/hardcore-mode/index.js`
-- `src/core/addons/modApi.ts`
-- `src/core/addons/modRunner.ts`
+Полезные файлы:
+
+- `data/mods/hardcore-mode/manifest.json`;
+- `data/mods/hardcore-mode/index.js`;
+- `src/core/addons/modApi.ts`;
+- `src/core/addons/modRunner.ts`.
 
 ## Плейсхолдеры под изображения
 

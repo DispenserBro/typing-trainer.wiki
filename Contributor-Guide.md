@@ -1,19 +1,17 @@
 # Для контрибьюторов приложения
 
-Эта часть вики предназначена для тех, кто меняет исходный код `Typing Trainer`, а не только пользуется приложением или пишет расширения.
+Эта страница для тех, кто меняет код `Typing Trainer`.
 
-## Текущая структура каталогов
+## Структура проекта
 
-В рамках исходного кода проекта вам чаще всего понадобятся:
+Чаще всего нужны:
 
-- `src/` — приложение и его логика
+- `src/` — приложение и логика
 - `data/` — базовые данные и встроенные ресурсы
-- `.github/workflows/` — CI и release workflow
-- `docs/`, `README.md`, `ROADMAP.md` и страницы Wiki — документация разного уровня
+- `.github/workflows/` — CI и сценарии релиза
+- `docs/`, `README.md`, `ROADMAP.md` и Wiki — документация
 
-## С чего начать локальную разработку
-
-Базовый маршрут:
+## Локальный запуск
 
 ```bash
 npm install
@@ -21,7 +19,7 @@ npm run build
 npm start
 ```
 
-Полезные команды из `package.json`:
+Полезные команды:
 
 - `npm run build`
 - `npm run rebuild`
@@ -30,29 +28,27 @@ npm start
 - `npm run build:win`
 - `npm run build:linux`
 
-## Куда смотреть в исходниках
-
-Главные папки:
+## Куда смотреть в коде
 
 - `src/main` — Electron main process и IPC
 - `src/renderer` — React UI
-- `src/core` — доменная логика без React
+- `src/core` — логика без React
 - `src/shared` — общие типы
-- `src/debug` — CLI-диагностика и технические проверки
+- `src/debug` — CLI-диагностика
 - `data` — статические данные приложения
 
-Если нужен быстрый маршрут по задаче:
+Быстрый маршрут по задачам:
 
-- проблемы окна, файлов, импортов, диалогов и хранения данных — `src/main`
-- экраны, компоненты, контексты и пользовательский поток — `src/renderer`
-- правила генерации текста, уроки, игра, мотивация, аддоны и моды — `src/core`
+- окно, файлы, импорт, диалоги, хранение данных — `src/main`
+- экраны, компоненты, контексты, пользовательский поток — `src/renderer`
+- генерация текста, уроки, игра, мотивация, аддоны и моды — `src/core`
 - модели данных и типы обмена — `src/shared/types`
 
-## Основные технические идеи проекта
+## Главные идеи проекта
 
-### 1. Общая доменная логика вынесена из React
+### Логика вынесена из React
 
-Ключевые системы не живут только внутри компонентов. Большая часть расчётов вынесена в:
+Основные расчёты живут в:
 
 - `core/practice`
 - `core/game`
@@ -63,24 +59,22 @@ npm start
 - `core/lessons`
 - `core/achievements`
 
-### 2. Контексты уже разделяются по доменам
+Компоненты должны в первую очередь показывать UI и вызывать готовые действия.
 
-В текущем состоянии проекта:
+### Состояние разделено
 
-- `AppContext` держит широкий application/domain state
-- `AppSettingsContext` отвечает за настройки, пресеты, темы и mode profiles
-- `AppExtensionsContext` отвечает за аддоны и моды
-- `AppUiContext` держит hot runtime UI-state
+- `AppContext` хранит основные данные приложения.
+- `AppSettingsContext` отвечает за настройки, пресеты, темы и mode profiles.
+- `AppExtensionsContext` отвечает за аддоны и моды.
+- `AppUiContext` хранит быстро меняющееся UI-состояние.
 
-### 3. Запись progress должна идти через общий commit-path
+### `progress` пишется через общий путь
 
-В `renderer/contexts/progressUpdate.ts` уже есть общий helper для обновлений `progress`. Новые write-path лучше строить через него, а не размножать свои `setProgress + saveProgress`.
+Для обновления `progress` используйте `renderer/contexts/progressUpdate.ts` и существующие action-файлы. Не размножайте ручную связку `setProgress + saveProgress`.
 
-## Где удобнее менять разные части приложения
+## Частые точки входа
 
 ### Практика и режимы печати
-
-Смотрите:
 
 - `src/renderer/pages/PracticePage.tsx`
 - `src/renderer/pages/TestPage.tsx`
@@ -90,16 +84,12 @@ npm start
 
 ### Игра
 
-Смотрите:
-
 - `src/renderer/pages/GamePage.tsx`
 - `src/renderer/components/game/*`
 - `src/core/game/*`
 - `src/shared/types/game.ts`
 
 ### Статистика и аналитика
-
-Смотрите:
 
 - `src/renderer/pages/StatsPage.tsx`
 - `src/renderer/components/stats/*`
@@ -108,8 +98,6 @@ npm start
 
 ### Настройки, темы, пресеты
 
-Смотрите:
-
 - `src/renderer/pages/SettingsPage.tsx`
 - `src/renderer/components/settings/*`
 - `src/renderer/contexts/AppContext.tsx`
@@ -117,19 +105,17 @@ npm start
 
 ### Аддоны и моды
 
-Смотрите:
-
 - `src/core/addons/*`
 - `src/shared/types/addon.ts`
 - `src/renderer/pages/AddonsPage.tsx`
 - `src/main/main.ts`
 - `src/main/preload.ts`
 
-## Что стоит читать после этой страницы
+## Что читать дальше
 
 - Детальная раскладка архитектуры: [Архитектура приложения](Architecture)
-- Подробно про state, preload, IPC и сохранение данных: [State, IPC и сохранение данных](Contributor-State-and-IPC)
-- Подробно про страницы, компоненты и визуальный слой: [UI-структура, страницы и визуальный слой](Contributor-UI-Structure)
+- State, preload, IPC и сохранение данных: [State, IPC и сохранение данных](Contributor-State-and-IPC)
+- Страницы, компоненты и визуальный слой: [UI-структура, страницы и визуальный слой](Contributor-UI-Structure)
 - Сборка, CI, debug tools и release flow: [Сборка, диагностика и релизный цикл](Build-Diagnostics-and-Release)
 - Практический домен: [Модуль Practice](Contributor-Practice-Module)
 - Игровой домен: [Модуль Game](Contributor-Game-Module)
